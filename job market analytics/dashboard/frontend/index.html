@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Job Market Analytics UI</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css"
+    />
+    <script src="https://cdn.plot.ly/plotly-2.31.1.min.js"></script>
+  </head>
+  <body>
+    <section class="section">
+      <div class="container">
+        <h1 class="title">Job Market Analytics Viewer</h1>
+        <p class="subtitle">
+          Search jobs and review pipeline metrics from the API.
+        </p>
+
+        <div class="box">
+          <div class="field has-addons">
+            <div class="control is-expanded">
+              <input
+                id="searchInput"
+                class="input"
+                type="text"
+                placeholder="Search by company, location, or title"
+              />
+            </div>
+            <div class="control">
+              <button id="searchButton" class="button is-primary">
+                Search
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="columns">
+          <div class="column is-two-thirds">
+            <div id="jobsTable" class="box"></div>
+          </div>
+          <div class="column">
+            <div id="summaryCards" class="box"></div>
+          </div>
+        </div>
+
+        <div class="box">
+          <h2 class="subtitle">Pipeline Activity</h2>
+          <div id="pipelineRuns"></div>
+        </div>
+      </div>
+    </section>
+
+    <script>
+      const API_BASE = "http://localhost:8000";
+
+      async function fetchSummary() {
+        const summary = await fetch(`${API_BASE}/analytics/summary`).then((r) =>
+          r.json(),
+        );
+        document.getElementById("summaryCards").innerHTML = `
+        <div class="content">
+          <p><strong>Total Jobs</strong>: ${summary.total_jobs}</p>
+          <p><strong>Companies</strong>: ${summary.unique_companies}</p>
+          <p><strong>Locations</strong>: ${summary.unique_locations}</p>
+          <p><strong>Last Run</strong>: ${summary.last_pipeline_run || "N/A"}</p>
+          <p><strong>Status</strong>: ${summary.last_pipeline_status || "N/A"}</p>
+        </div>
+      `;
+      }
+
+      async function fetchJobs(query = "") {
+        let url = `${API_BASE}/jobs?limit=30`;
+        if (query) {
+          url += `&company=${encodeURIComponent(query)}`;
+        }
+        const jobs = await fetch(url).then((r) => r.json());
+        const rows = jobs
+          .map(
+            (job) => `
+        <tr>
+          <td>${job.title}</td>
+          <td>${job.company}</td>
+          <td>${job.location}</td>
+          <td>${job.salary_min ? "$" + job.salary_min.toLocaleString() : "N/A"}</td>
+          <td>${job.experience_level || "N/A"}</td>
+          <td>${job.posting_date ? new Date(job.posting_date).toLocaleDateString() : "N/A"}</td>
+        </tr>
+      `,
+          )
+          .join("");
+        document.getElementById("jobsTable").innerHTML = `
+        <table class="table is-fullwidth is-striped">
+          <thead><tr><th>Title</th><th>Company</th><th>Location</th><th>Salary Min</th><th>Experience</th><th>Posted</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+      }
+
+      async function fetchPipelineRuns() {
+        const runs = await fetch(`${API_BASE}/pipeline/runs?limit=5`).then(
+          (r) => r.json(),
+        );
+        const markup = runs
+          .map(
+            (run) => `
+        <article class="message ${run.status === "failed" ? "is-danger" : "is-success"}">
+          <div class="message-header"><p>Run ${run.id}</p></div>
+          <div class="message-body">
+            Started: ${new Date(run.started_at).toLocaleString()}<br>
+            Status: ${run.status}<br>
+            Extracted: ${run.records_extracted}<br>
+            Loaded: ${run.records_loaded}<br>
+          </div>
+        </article>
+      `,
+          )
+          .join("");
+        document.getElementById("pipelineRuns").innerHTML = markup;
+      }
+
+      document.getElementById("searchButton").addEventListener("click", () => {
+        const query = document.getElementById("searchInput").value.trim();
+        fetchJobs(query);
+      });
+
+      fetchSummary();
+      fetchJobs();
+      fetchPipelineRuns();
+    </script>
+  </body>
+</html>

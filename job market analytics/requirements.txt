@@ -1,0 +1,22 @@
+# Job Market Analytics Pipeline - Dependencies
+# Core ETL
+requests>=2.31.0
+pandas>=2.1.0
+python-dotenv>=1.0.0
+
+# Database
+sqlalchemy>=2.0.0
+
+# Scheduling
+schedule>=1.2.0
+
+# Dashboard
+streamlit>=1.30.0
+plotly>=5.18.0
+
+# API
+fastapi>=0.105.2
+uvicorn>=0.24.0
+
+# Logging
+colorlog>=6.8.0
